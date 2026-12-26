@@ -54,4 +54,4 @@ The slug and message are recorded on the main span, and the original `ErrorCode`
 
 Deploy the built component to a wasmCloud host and route traffic to it. This README covers building only; see the wasmCloud documentation for deployment steps.
 
-See the main [README](../../README.md) for the full `otel-wasi` API, concepts, and the dylint lint.
+See the main [README](../../README.md) for the full `otel-wasi` API and concepts.

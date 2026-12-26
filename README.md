@@ -14,7 +14,7 @@ This project is aimed at authors of wasmCloud components, `wasi:http` handlers, 
 
 ### Prerequisites
 
-- Rust toolchain (the runtime and macro crates build on stable; the dylint lint crate needs nightly). `devenv shell` provides one.
+- Stable Rust 1.101 or newer. `devenv shell` provides it.
 - A WASI component runtime such as wasmCloud or wasmtime if you want to run the built components.
 
 ### Add the dependency
@@ -185,11 +185,9 @@ For returns that are not a `Result`, call `span.finish_ok()` or `span.finish_err
 - [`examples/wasmcloud-nats-echo`](examples/wasmcloud-nats-echo): synchronous wasmCloud messaging handler with a string WIT error.
 - [`examples/wasmcloud-http-hello`](examples/wasmcloud-http-hello): asynchronous `wasi:http/handler@0.3.0` handler with a typed `ErrorCode` error.
 
-## Lint: `slug_on_wasi_error`
+## One slug per error
 
-`otel-wasi` ships a [dylint] lint that denies calling slug helpers on types that already implement `WasiError`. Double wrapping silently drops the original slug. See [`docs/dylint.md`](docs/dylint.md) for installation, workspace configuration, and IDE setup.
-
-[dylint]: https://github.com/trailofbits/dylint
+The slug helpers only compile on a type that carries no slug yet. Calling one on a `WasiError` would replace the slug that names the original failure, so the compiler refuses it with an error about `CarriesNoSlug`. Pass the error on with `?`, or change its payload with `map_inner`.
 
 ## Development
 
@@ -199,27 +197,23 @@ This repository is a Cargo workspace:
 otel-wasi/
   otel-wasi/          runtime library
   otel-wasi-macros/   proc macro crate
-  otel-wasi-dylint/   dylint lint crate
   examples/           wasmCloud component examples
 ```
 
-[devenv](https://devenv.sh) provides the pinned toolchain and dylint. CI runs the same commands.
+[devenv](https://devenv.sh) provides the pinned toolchain. CI runs the same commands.
 
 ```sh
 devenv shell -- check         # format check, lint, build and test everything
-devenv shell -- tests         # crates and the dylint lint
-devenv shell -- lint          # clippy and dylint
+devenv shell -- tests         # crates
+devenv shell -- lint          # clippy
 devenv shell -- build         # crates and wasm examples
 devenv shell -- format        # cargo fmt
 devenv shell -- format-check
-devenv shell -- dylint
 ```
-
-The first `dylint` or `tests` run downloads a rustup copy of the pinned nightly into `.devenv/state`, because dylint needs rustup.
 
 ## Status
 
-This crate is under active development. The current workspace version is `0.2.0`. It is not yet at version 1.0; breaking changes are possible until a stable release. It is not yet recommended for production without further review.
+This crate is under active development. The current workspace version is `0.3.0`. It is not yet at version 1.0; breaking changes are possible until a stable release. It is not yet recommended for production without further review.
 
 ## License
 

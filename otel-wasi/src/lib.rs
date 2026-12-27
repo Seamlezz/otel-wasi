@@ -180,10 +180,18 @@ pub trait WasiError {
     fn message(&self) -> String;
 }
 
-/// Hidden marker type used by the `otel-wasi-dylint` lint to locate the
-/// [`WasiError`] trait at compile time. Not part of the public API.
+/// Holds for every type that carries no slug yet, so a second slug cannot replace the first.
+///
+/// The slug helpers require it and leave `Marker` to inference. Any type matches the first impl
+/// and only a [`WasiError`] also matches the second, which leaves `Marker` ambiguous and fails to
+/// compile. An error about `CarriesNoSlug` therefore means that the value already has a slug.
+pub trait CarriesNoSlug<Marker> {}
+
 #[doc(hidden)]
-pub struct __WasiErrorMarker;
+pub struct AlreadySlugged;
+
+impl<T: ?Sized> CarriesNoSlug<()> for T {}
+impl<T: ?Sized + WasiError> CarriesNoSlug<AlreadySlugged> for T {}
 
 /// A convenience error type implementing [`WasiError`].
 ///
@@ -251,47 +259,57 @@ macro_rules! wasi_error {
     };
 }
 
-/// Extension trait to attach a slug to any type.
+/// Extension trait to attach a slug to any type that carries none yet.
 pub trait WithSlug: Sized {
-    fn with_slug(self, slug: &'static str) -> Error<String>
+    fn with_slug<Marker>(self, slug: &'static str) -> Error<String>
     where
-        Self: Display;
+        Self: Display + CarriesNoSlug<Marker>;
 
-    fn with_typed_slug(self, slug: &'static str) -> Error<Self>;
+    fn with_typed_slug<Marker>(self, slug: &'static str) -> Error<Self>
+    where
+        Self: CarriesNoSlug<Marker>;
 }
 
-impl<T: Sized> WithSlug for T {
-    fn with_slug(self, slug: &'static str) -> Error<String>
+impl<T> WithSlug for T {
+    fn with_slug<Marker>(self, slug: &'static str) -> Error<String>
     where
-        T: Display,
+        T: Display + CarriesNoSlug<Marker>,
     {
         Error::new(slug, self)
     }
 
-    fn with_typed_slug(self, slug: &'static str) -> Error<Self> {
+    fn with_typed_slug<Marker>(self, slug: &'static str) -> Error<Self>
+    where
+        T: CarriesNoSlug<Marker>,
+    {
         Error { slug, inner: self }
     }
 }
 
-/// Extension trait to attach a slug to the error of a [`Result`]
-pub trait ResultWithSlug<T, E: Sized> {
-    fn error_with_slug(self, slug: &'static str) -> Result<T, Error<String>>
+/// Extension trait to attach a slug to the error of a [`Result`], when it carries none yet.
+pub trait ResultWithSlug<T, E> {
+    fn error_with_slug<Marker>(self, slug: &'static str) -> Result<T, Error<String>>
     where
-        E: Display;
+        E: Display + CarriesNoSlug<Marker>;
 
-    fn error_with_typed_slug(self, slug: &'static str) -> Result<T, Error<E>>;
+    fn error_with_typed_slug<Marker>(self, slug: &'static str) -> Result<T, Error<E>>
+    where
+        E: CarriesNoSlug<Marker>;
 }
 
-impl<T, E: Sized> ResultWithSlug<T, E> for Result<T, E> {
-    fn error_with_slug(self, slug: &'static str) -> Result<T, Error<String>>
+impl<T, E> ResultWithSlug<T, E> for Result<T, E> {
+    fn error_with_slug<Marker>(self, slug: &'static str) -> Result<T, Error<String>>
     where
-        E: Display,
+        E: Display + CarriesNoSlug<Marker>,
     {
-        self.map_err(|e| Error::new(slug, e))
+        self.map_err(|error| Error::new(slug, error))
     }
 
-    fn error_with_typed_slug(self, slug: &'static str) -> Result<T, Error<E>> {
-        self.map_err(|e| Error { slug, inner: e })
+    fn error_with_typed_slug<Marker>(self, slug: &'static str) -> Result<T, Error<E>>
+    where
+        E: CarriesNoSlug<Marker>,
+    {
+        self.map_err(|error| Error { slug, inner: error })
     }
 }
 
@@ -593,6 +611,7 @@ fn ensure_init(service_name: &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::pin::pin;
 
     #[test]
     fn main_span_context_is_scoped() {
@@ -639,8 +658,8 @@ mod tests {
             }
         }
 
-        let mut first = Box::pin(with_main_span(Span::none(), YieldOnce(false)));
-        let mut second = Box::pin(with_main_span(Span::none(), YieldOnce(false)));
+        let mut first = pin!(with_main_span(Span::none(), YieldOnce(false)));
+        let mut second = pin!(with_main_span(Span::none(), YieldOnce(false)));
         let waker = std::task::Waker::noop();
         let mut context = Context::from_waker(waker);
 

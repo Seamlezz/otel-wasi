@@ -3,15 +3,15 @@ description: Nix, devenv and the caches every job shares
 runs:
   using: composite
   steps:
-    - uses: cachix/install-nix-action@v31
-    - uses: cachix/cachix-action@v16
+    - uses: cachix/install-nix-action@v32
+    - uses: cachix/cachix-action@v18
       with:
         name: devenv
-    - uses: nix-community/cache-nix-action@v6
+    - uses: nix-community/cache-nix-action@v7
       with:
         primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('devenv.nix', 'devenv.lock', 'devenv.yaml') }}
         restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: |
           ~/.cargo/registry
@@ -21,4 +21,8 @@ runs:
         key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
         restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
     - shell: bash
-      run: nix profile add nixpkgs#devenv
+      env:
+        PACKAGE: ${{ github.action_path }}/devenv-package.sh
+      run: |
+        package=$("$PACKAGE")
+        nix profile add "$package"

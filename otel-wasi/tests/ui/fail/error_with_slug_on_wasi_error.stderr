@@ -1,0 +1,23 @@
+error[E0283]: type annotations needed
+ --> tests/ui/fail/error_with_slug_on_wasi_error.rs:8:29
+  |
+8 |     let _ = external_call().error_with_slug("http-timeout");
+  |                             ^^^^^^^^^^^^^^^ cannot infer type of the type parameter `Marker` declared on the method `error_with_slug`
+  |
+  = note: multiple `impl`s satisfying `otel_wasi::Error: CarriesNoSlug<_>` found in the `otel_wasi` crate:
+          - impl<T> CarriesNoSlug<()> for T
+            where T: ?Sized;
+          - impl<T> CarriesNoSlug<otel_wasi::AlreadySlugged> for T
+            where T: WasiError, T: ?Sized;
+note: required by a bound in `error_with_slug`
+ --> src/lib.rs
+  |
+  | pub trait ResultWithSlug<T, E> {
+  |     fn error_with_slug<Marker>(self, slug: &'static str) -> Result<T, Error<String>>
+  |     where
+  |         E: Display + CarriesNoSlug<Marker>;
+  |                      ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ResultWithSlug::error_with_slug`
+help: consider specifying a concrete type for the type parameter `Marker`
+  |
+8 |     let _ = external_call().error_with_slug::</* Type */>("http-timeout");
+  |                                            ++++++++++++++

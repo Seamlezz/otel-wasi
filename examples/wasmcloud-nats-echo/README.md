@@ -84,4 +84,4 @@ async fn publish_reply(msg: &NatsMessage) -> Result<(), otel_wasi::Error> {
 }
 ```
 
-See the main [README](../../README.md) for the full `otel-wasi` API, concepts, and the dylint lint.
+See the main [README](../../README.md) for the full `otel-wasi` API and concepts.
